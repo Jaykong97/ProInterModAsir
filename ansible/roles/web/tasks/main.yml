@@ -1,0 +1,36 @@
+---
+- name: Instalar Nginx y PHP-FPM
+  ansible.builtin.apt:
+    name:
+      - nginx
+      - php-fpm
+      - php-mysql
+    state: present
+
+- name: Desplegar configuración del sitio
+  ansible.builtin.template:
+    src: nginx-site.conf.j2
+    dest: /etc/nginx/sites-available/default
+    owner: root
+    group: root
+    mode: '0644'
+  notify: Recargar Nginx
+
+- name: Eliminar index.html por defecto
+  ansible.builtin.file:
+    path: /var/www/html/index.nginx-debian.html
+    state: absent
+
+- name: Desplegar aplicación de prueba
+  ansible.builtin.template:
+    src: index.php.j2
+    dest: /var/www/html/index.php
+    owner: www-data
+    group: www-data
+    mode: '0644'
+
+- name: Asegurar que Nginx está arrancado y habilitado
+  ansible.builtin.service:
+    name: nginx
+    state: started
+    enabled: true

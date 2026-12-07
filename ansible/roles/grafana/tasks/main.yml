@@ -1,0 +1,62 @@
+---
+- name: Instalar dependencias del repositorio
+  ansible.builtin.apt:
+    name:
+      - apt-transport-https
+      - software-properties-common
+      - wget
+    state: present
+
+- name: Añadir clave GPG de Grafana
+  ansible.builtin.shell: |
+    mkdir -p /etc/apt/keyrings
+    wget -q -O - https://apt.grafana.com/gpg.key | gpg --dearmor > /etc/apt/keyrings/grafana.gpg
+  args:
+    creates: /etc/apt/keyrings/grafana.gpg
+
+- name: Añadir repositorio de Grafana
+  ansible.builtin.apt_repository:
+    repo: "deb [signed-by=/etc/apt/keyrings/grafana.gpg] https://apt.grafana.com stable main"
+    filename: grafana
+    state: present
+
+- name: Instalar Grafana
+  ansible.builtin.apt:
+    name: grafana
+    state: present
+    update_cache: true
+
+- name: Configurar usuario y contraseña del administrador
+  ansible.builtin.lineinfile:
+    path: /etc/grafana/grafana.ini
+    regexp: "{{ item.regexp }}"
+    line: "{{ item.line }}"
+  loop:
+    - { regexp: '^;?admin_user',     line: 'admin_user = admin' }
+    - { regexp: '^;?admin_password', line: 'admin_password = {{ vault_grafana_admin_password }}' }
+  register: grafana_admin_config
+  notify: Reiniciar Grafana
+
+# Grafana solo aplica admin_password de grafana.ini al crear su base de datos.
+# Por eso se reinicializa la BD únicamente cuando cambian las credenciales
+# (primer despliegue o cambio de contraseña en el Vault), lo que mantiene
+# la idempotencia: en ejecuciones posteriores estas tareas no hacen nada.
+- name: Reinicializar la base de datos de Grafana si cambian las credenciales
+  when: grafana_admin_config is changed
+  block:
+    - name: Parar Grafana antes de reinicializar
+      ansible.builtin.systemd:
+        name: grafana-server
+        state: stopped
+      failed_when: false
+
+    - name: Eliminar base de datos previa (para reinicializar limpio)
+      ansible.builtin.file:
+        path: /var/lib/grafana/grafana.db
+        state: absent
+
+- name: Habilitar y arrancar Grafana
+  ansible.builtin.systemd:
+    name: grafana-server
+    enabled: true
+    state: started

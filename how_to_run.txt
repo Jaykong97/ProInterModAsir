@@ -1,0 +1,104 @@
+============================================================
+  GUÍA DE DESPLIEGUE — Proyecto ASIR IaC
+============================================================
+
+REQUISITOS PREVIOS
+------------------
+- Nodo Proxmox VE accesible por red.
+- Terraform >= 1.5 instalado en la máquina de control.
+- Ansible >= 2.15 instalado en la máquina de control.
+- Par de claves SSH generado (~/.ssh/id_ed25519 y .pub).
+- Token de API de Proxmox con permisos de Administrator.
+- Red 192.168.1.0/24 con las IPs .210, .211 y .212 libres.
+
+
+1. PREPARAR LA PLANTILLA EN PROXMOX
+-----------------------------------
+Ejecutar en la shell del nodo Proxmox (no en la máquina de control):
+
+    bash prepare_template.sh
+
+Anotar el ID de la plantilla (por defecto 9000).
+
+
+2. APROVISIONAR LAS MÁQUINAS CON TERRAFORM
+------------------------------------------
+Desde la máquina de control, en la carpeta terraform/, crear el
+archivo de variables a partir del ejemplo (no se versiona):
+
+    cp terraform.tfvars.example terraform.tfvars
+    # editar terraform.tfvars con la URL, el token y la clave pública
+
+    terraform init
+    terraform plan
+    terraform apply
+
+Al finalizar, la salida `vm_ips` mostrará las IPs asignadas:
+    web        = 192.168.1.210
+    db         = 192.168.1.211
+    monitoring = 192.168.1.212
+
+
+3. INSTALAR COLECCIONES DE ANSIBLE
+----------------------------------
+Desde la máquina de control, en la carpeta ansible/:
+
+    ansible-galaxy collection install -r requirements.yml
+
+
+4. CREAR EL ARCHIVO DE CONTRASEÑA DE VAULT
+------------------------------------------
+    echo "contraseña_fuerte" > ~/.vault_pass
+    chmod 600 ~/.vault_pass
+
+Si el archivo group_vars/all/vault.yml no existe, crearlo con:
+
+    ansible-vault create group_vars/all/vault.yml
+
+Y añadir las variables:
+
+    vault_mariadb_root_password: "..."
+    vault_app_db_password: "..."
+    vault_grafana_admin_password: "..."
+
+Para editar el archivo más adelante:
+
+    ansible-vault edit group_vars/all/vault.yml
+
+
+5. VERIFICAR LA CONECTIVIDAD
+----------------------------
+    ansible all -m ping
+
+Se debe recibir "pong" de cada host. Si falla, esperar 1-2
+minutos a que cloud-init termine de arrancar en las VMs.
+
+
+6. EJECUTAR EL PLAYBOOK PRINCIPAL
+---------------------------------
+    ansible-playbook ini.yml
+
+El despliegue completo tarda unos minutos. Al terminar:
+
+- Web:         http://192.168.1.210
+- Prometheus:  http://192.168.1.212:9090
+- Grafana:     http://192.168.1.212:3000  (admin / contraseña del Vault)
+
+
+7. VERIFICAR LA MONITORIZACIÓN
+------------------------------
+- En Prometheus, ir a Status -> Targets.
+  Los tres nodos deben aparecer en estado UP.
+
+- En Grafana:
+    1. Connections -> Data sources -> Add data source -> Prometheus
+    2. URL: http://localhost:9090
+    3. Save & test
+    4. Dashboards -> Import -> ID 1860 (Node Exporter Full)
+
+
+8. DESTRUIR EL ENTORNO
+----------------------
+Desde la máquina de control, en la carpeta terraform/:
+
+    terraform destroy

@@ -1,0 +1,39 @@
+---
+- name: Actualizar caché de apt
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Actualizar paquetes del sistema
+  ansible.builtin.apt:
+    upgrade: dist
+
+- name: Instalar utilidades básicas
+  ansible.builtin.apt:
+    name:
+      - vim
+      - htop
+      - curl
+      - git
+      - chrony
+    state: present
+
+- name: Configurar zona horaria
+  community.general.timezone:
+    name: "{{ system_timezone }}"
+
+- name: Configurar servidores NTP
+  ansible.builtin.template:
+    src: chrony.conf.j2
+    dest: /etc/chrony/chrony.conf
+    owner: root
+    group: root
+    mode: '0644'
+  notify: Reiniciar chrony
+
+- name: Crear usuario administrador
+  ansible.builtin.user:
+    name: "{{ admin_user }}"
+    groups: "{{ admin_groups }}"
+    shell: /bin/bash
+    create_home: true

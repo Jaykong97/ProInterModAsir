@@ -1,0 +1,29 @@
+<?php
+// Página de verificación del despliegue
+$host       = gethostname();
+$db_host    = "{{ db_host }}";
+$db_name    = "{{ app_db_name }}";
+$db_user    = "{{ app_db_user }}";
+$db_pass    = "{{ vault_app_db_password }}";
+
+echo "<h1>Servidor web operativo</h1>";
+echo "<p>Hostname: <strong>$host</strong></p>";
+echo "<p>PHP: " . phpversion() . "</p>";
+
+// Conexión a la base de datos
+mysqli_report(MYSQLI_REPORT_OFF);
+$conn = new mysqli($db_host, $db_user, $db_pass, $db_name);
+
+if ($conn->connect_error) {
+    echo "<p style='color:red'>Error de conexión a MariaDB: " . $conn->connect_error . "</p>";
+    exit;
+}
+
+echo "<p style='color:green'>Conexión a MariaDB correcta</p>";
+
+$result = $conn->query("SELECT VERSION() AS v");
+$row = $result->fetch_assoc();
+echo "<p>Versión de MariaDB: <strong>" . $row['v'] . "</strong></p>";
+
+$conn->close();
+?>

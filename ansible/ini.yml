@@ -1,0 +1,26 @@
+- name: Configuración base común a todos los nodos
+  hosts: all
+  become: true
+  roles:
+    - common
+    - security
+    - monitoring
+
+- name: Despliegue del servidor web
+  hosts: web
+  become: true
+  roles:
+    - web
+
+- name: Despliegue del servidor de base de datos
+  hosts: db
+  become: true
+  roles:
+    - db
+
+- name: Despliegue de la pila de monitorización
+  hosts: monitoring
+  become: true
+  roles:
+    - prometheus
+    - grafana

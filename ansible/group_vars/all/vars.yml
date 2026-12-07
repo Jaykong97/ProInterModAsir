@@ -1,0 +1,28 @@
+# Zona horaria y NTP
+system_timezone: Europe/Madrid
+ntp_servers:
+  - 0.es.pool.ntp.org
+  - 1.es.pool.ntp.org
+
+# Usuario administrador
+admin_user: sysadmin
+admin_groups: sudo
+
+# Puertos a abrir en el cortafuegos por rol
+admin_network: 192.168.1.0/24
+
+firewall_ports:
+  web:
+    - { port: 80, src: any }
+  db:
+    - { port: 3306, src: "{{ hostvars[groups['web'][0]].ansible_host }}" }
+  monitoring:
+    - { port: 9090, src: "{{ admin_network }}" }
+    - { port: 3000, src: "{{ admin_network }}" }
+
+# Base de datos de la aplicación web
+app_db_name: app_asir
+app_db_user: app_user
+
+# Host de la base de datos (IP de la VM db)
+db_host: "{{ hostvars[groups['db'][0]].ansible_host }}"
